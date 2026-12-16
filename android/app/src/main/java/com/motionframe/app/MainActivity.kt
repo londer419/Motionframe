@@ -37,6 +37,8 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.Effects
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -452,14 +454,23 @@ class MainActivity : ComponentActivity() {
                 )
                 sequenceStartUs += durationUs
                 EditedMediaItem.Builder(image)
-                    .setFrameRate(30)
+                    .setFrameRate(MotionMath.OUTPUT_FRAME_RATE)
                     .setEffects(Effects(emptyList(), listOf(pan)))
                     .build()
             }
             val sequence = EditedMediaItemSequence.Builder(editedItems).build()
             val composition = Composition.Builder(sequence).build()
+            val encoderSettings = VideoEncoderSettings.Builder()
+                .setBitrate(8_000_000)
+                .setRepeatPreviousFrameIntervalUs(33_333L)
+                .build()
+            val encoderFactory = DefaultEncoderFactory.Builder(this)
+                .setRequestedVideoEncoderSettings(encoderSettings)
+                .build()
             val activeTransformer = Transformer.Builder(this)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setPortraitEncodingEnabled(true)
+                .setEncoderFactory(encoderFactory)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (!exporting) { output.delete(); return }
