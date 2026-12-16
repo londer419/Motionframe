@@ -2,9 +2,11 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
 android {
     namespace = "com.motionframe.app"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.motionframe.app"
         minSdk = 26
@@ -13,7 +15,9 @@ android {
         versionName = "1.0.0-alpha"
     }
 }
+
 dependencies {
+    implementation("androidx.activity:activity-ktx:1.10.0")
     implementation("androidx.media3:media3-common:1.5.1")
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
