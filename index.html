@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotionFrame — Editor de fotos</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#121722;--panel2:#1a2230;--line:#293344;--muted:#9aa8bb;--text:#f3f6fb;--accent:#8b7cff;--accent2:#43d6c5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#202343 0%,var(--bg) 48%);color:var(--text);font:14px/1.45 Inter,system-ui,Arial,sans-serif}
+header{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#0b0e15cc;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:18px}.brand span{color:var(--accent)}.tag{font-size:11px;color:var(--accent2);border:1px solid #28645f;padding:4px 8px;border-radius:20px;margin-left:9px}
+button,.btn,select,input[type=number]{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 12px;font:inherit}
+button{cursor:pointer}button:hover,.btn:hover{border-color:var(--accent)}button.primary{background:linear-gradient(135deg,#7566ed,#9a6df3);border:0;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}
+main{max-width:1440px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(240px,300px) minmax(300px,1fr) minmax(240px,300px);gap:16px}
+.panel{background:linear-gradient(180deg,#151c28,#10151e);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#c4cde0;margin:0 0 14px}
+.muted{color:var(--muted)}.small{font-size:12px}.upload{display:block;border:1px dashed #56617a;border-radius:13px;padding:18px 12px;text-align:center;background:#171e2b;cursor:pointer}.upload strong{display:block;margin:5px 0}.upload input{display:none}
+#thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.thumb{position:relative;aspect-ratio:3/4;border:1px solid var(--line);border-radius:9px;overflow:hidden;cursor:pointer;background:#080b11}.thumb img{width:100%;height:100%;object-fit:cover}.thumb.active{outline:2px solid var(--accent)}.thumb em{position:absolute;bottom:4px;left:5px;background:#000a;padding:2px 5px;border-radius:5px;font-size:10px;font-style:normal}.thumb .edited{left:auto;right:5px;background:#28645f;color:#d8fff7}
+.center{display:flex;flex-direction:column;gap:14px}.stage{display:flex;justify-content:center;align-items:center;min-height:490px;background:radial-gradient(ellipse,#222b3b,#0b0f17 70%);border:1px solid var(--line);border-radius:16px;padding:18px}
+canvas#preview{touch-action:none;height:min(68vh,680px);max-height:680px;aspect-ratio:9/16;width:auto;max-width:100%;background:#05070b;border-radius:8px;box-shadow:0 16px 55px #0009}
+.transport{display:flex;align-items:center;justify-content:center;gap:10px}.transport button{min-width:42px}.time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:95px;text-align:center}
+.controls{display:grid;gap:15px}.field label{display:flex;justify-content:space-between;margin-bottom:6px;color:#c8d1df}.field input[type=range]{width:100%;accent-color:var(--accent)}.field select{width:100%}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.keyframe{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;background:#111824}.diamond{color:var(--accent);font-size:17px}
+.timeline{grid-column:1/-1}.track{display:flex;gap:7px;overflow-x:auto;padding:8px 0 3px}.clip{height:62px;min-width:95px;border:1px solid var(--line);border-radius:9px;overflow:hidden;position:relative;cursor:pointer;background:#090d14}.clip img{width:100%;height:100%;object-fit:cover;opacity:.8}.clip span{position:absolute;bottom:3px;left:5px;font-size:10px;text-shadow:0 1px 4px #000}.clip.active{border:2px solid var(--accent)}
+.note{padding:10px;border-radius:10px;background:#191d34;color:#c9c5ff;font-size:12px;margin-top:12px}
+footer{text-align:center;color:#718096;font-size:11px;padding:0 16px 22px}
+@media(max-width:950px){main{grid-template-columns:1fr 1fr}.center{grid-column:1/-1;grid-row:1}.timeline{grid-column:1/-1}.stage{min-height:420px}canvas#preview{touch-action:none;height:min(62vh,590px)}}
+@media(max-width:600px){header{padding:0 13px}main{display:flex;flex-direction:column;padding:11px;gap:11px}.center{order:0}.panel.library{order:1}.panel.settings{order:2}.timeline{order:3}.stage{min-height:0;padding:10px}canvas#preview{touch-action:none;height:55vh;max-height:570px}.library #thumbs{grid-template-columns:repeat(5,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="brand">MOTION<span>FRAME</span><span class="tag">BETA WEB · v0.2.9 · 9:16</span></div><div class="row" style="flex:0;gap:8px"><button id="addTop">＋ Fotos</button><button class="primary" id="exportTop">Exportar</button></div></header>
+<main>
+<section class="panel library">
+<h2>Biblioteca</h2>
+<label class="upload"><div style="font-size:25px">＋</div><strong>Adicionar fotos</strong><span class="muted small">Selecione várias imagens</span><input id="files" type="file" accept="image/*" multiple></label>
+<div id="thumbs"></div>
+<div class="note">Formato automático: todas as fotos são enquadradas para 9:16 (vertical), preenchendo o quadro com corte central quando necessário. A exportação também sai em 720 × 1280. Dica: A direção alterna a cada foto: esquerda → direita, depois direita → esquerda, e assim por diante. A sequência continua mesmo ao adicionar mais fotos. O zoom já começa aplicado e não muda durante o movimento.</div>
+</section>
+<section class="center">
+<div class="stage"><canvas id="preview" width="720" height="1280"></canvas></div>
+<div class="transport"><button id="prev" title="Foto anterior">⏮</button><button class="primary" id="play">▶ Reproduzir</button><button id="next" title="Próxima foto">⏭</button><div class="time" id="clock">00:00 / 00:00</div></div>
+</section>
+<section class="panel settings">
+<h2>Movimento da foto</h2>
+<div class="controls">
+<div class="field"><label for="duration">Duração por foto <b id="durationVal">3,0 s</b></label><input id="duration" type="range" min="1" max="8" step=".5" value="3"></div>
+<button class="primary" id="apply">✦ Gerar keyframes automaticamente</button>
+<div class="keyframe"><span><span class="diamond">◆</span> Keyframe inicial</span><b id="kfStart">0%</b></div>
+<div class="keyframe"><span><span class="diamond">◆</span> Keyframe final</span><b id="kfEnd">100%</b></div>
+<div class="small muted" id="status">Adicione fotos para começar.</div>
+</div>
+</section>
+<section class="panel timeline">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">Timeline · sequência de fotos</h2><span class="small muted" id="total">0 fotos · 0,0 s</span></div>
+<div class="track" id="track"><span class="muted small">Suas fotos aparecerão aqui.</span></div>
+</section>
+</main>
+<footer>MotionFrame Web · v0.2.9 · exportação MP4 quadro a quadro · suas fotos permanecem no seu dispositivo</footer>
+<script type="module">
+import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } from "https://esm.sh/mediabunny@latest";
+const $=id=>document.getElementById(id);
+const OUTPUT_WIDTH=720, OUTPUT_HEIGHT=1280; // Proporção vertical padrão 9:16.
+const canvas=$('preview'),ctx=canvas.getContext('2d');
+canvas.width=OUTPUT_WIDTH; canvas.height=OUTPUT_HEIGHT;
+let items=[],selected=0,playing=false,raf=0,startAt=0,elapsed=0,recorder=null,chunks=[];
+const duration=() => +$('duration').value;
+const totalDuration=()=>items.length*duration();
+function ease(t){t=Math.max(0,Math.min(1,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+function params(index,t){
+ const zoom=0.50; // Zoom fixo: 50%
+ // Movimento exclusivamente horizontal; cada foto alterna a direção em relação à anterior.
+ const item=items[index];
+ const base=Math.max(canvas.width/item.img.width,canvas.height/item.img.height);
+ const scale=1+zoom;
+ const renderedW=item.img.width*base*scale;
+ const maxX=Math.max(0,(renderedW-canvas.width)/2);
+ const travelX=maxX*.72;
+ const q=ease(t);
+ const direction=item.direction || 1;
+ const startX=direction===1 ? -travelX : travelX;
+ const endX=direction===1 ? travelX : -travelX;
+ const dx=startX+(endX-startX)*q;
+ return {x:dx,y:0,s:scale};
+}
+function drawImage(item,p){
+ const im=item.img,W=canvas.width,H=canvas.height;
+ // Cover-fit: preenche o quadro 9:16; excedentes são cortados centralmente.
+ const base=Math.max(W/im.width,H/im.height),w=im.width*base*p.s,h=im.height*base*p.s;
+ const x=(W-w)/2+p.x,y=(H-h)/2+p.y;
+ ctx.fillStyle='#05070b';ctx.fillRect(0,0,W,H);ctx.drawImage(im,x,y,w,h);
+}
+function drawPlaceholder(){
+ ctx.fillStyle='#080b12';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.strokeStyle='#293344';ctx.lineWidth=2;ctx.setLineDash([9,9]);ctx.strokeRect(28,28,canvas.width-56,canvas.height-56);ctx.setLineDash([]);
+ ctx.fillStyle='#e7eaf3';ctx.textAlign='center';ctx.font='bold 34px system-ui';ctx.fillText('MOTIONFRAME',canvas.width/2,canvas.height/2-25);
+ ctx.fillStyle='#8996aa';ctx.font='22px system-ui';ctx.fillText('Adicione fotos para começar',canvas.width/2,canvas.height/2+25);
+}
+function renderAt(seconds,updateUI=true){
+ if(!items.length){drawPlaceholder();$('clock').textContent='00:00 / 00:00';return}
+ const total=totalDuration(),s=Math.max(0,Math.min(seconds,total-.001)),index=Math.min(items.length-1,Math.floor(s/duration())),t=(s-index*duration())/duration();
+ selected=index;drawImage(items[index],params(index,t));
+ if(updateUI){updateSelection();$('clock').textContent=fmt(s)+' / '+fmt(total);}
+}
+function fmt(s){return '00:'+String(Math.floor(s)).padStart(2,'0')+':'+String(Math.floor((s%1)*10))}
+function updateSelection(){
+ [...$('thumbs').children].forEach((el,i)=>el.classList.toggle('active',i===selected));
+ [...$('track').children].forEach((el,i)=>el.classList.toggle('active',i===selected));
+}
+function refresh(){
+ $('thumbs').innerHTML='';$('track').innerHTML='';
+ items.forEach((it,i)=>{
+  const t=document.createElement('div');t.className='thumb'+(i===selected?' active':'');t.innerHTML=`<img src="${it.url}"><em>${i+1}</em>`;t.onclick=()=>{stop();selected=i;renderAt(i*duration())};$('thumbs').append(t);
+  const c=document.createElement('div');c.className='clip'+(i===selected?' active':'');c.innerHTML=`<img src="${it.url}"><span>${i+1} · ${it.img.naturalWidth>it.img.naturalHeight?'Horizontal':it.img.naturalWidth<it.img.naturalHeight?'Vertical':'Quadrada'} · ${it.img.naturalWidth}×${it.img.naturalHeight}</span>`;c.onclick=()=>{stop();selected=i;renderAt(i*duration())};$('track').append(c);
+ });
+ $('total').textContent=`${items.length} fotos · ${(totalDuration()).toFixed(1).replace('.',',')} s`;
+ if(items.length)renderAt(selected*duration());else drawPlaceholder();
+}
+function stop(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Reproduzir'}
+function tick(now){
+ if(!playing)return;
+ const s=(now-startAt)/1000+elapsed;
+ if(s>=totalDuration()){elapsed=0;stop();renderAt(0);return}
+ renderAt(s);raf=requestAnimationFrame(tick);
+}
+function play(){if(!items.length)return;if(playing){stop();return}if(elapsed>=totalDuration())elapsed=0;playing=true;$('play').textContent='Ⅱ Pausar';startAt=performance.now();raf=requestAnimationFrame(tick)}
+$('files').onchange=async e=>{
+ const files=[...e.target.files].filter(file=>file.type.startsWith('image/'));
+ const loaded=await Promise.all(files.map(file=>new Promise(resolve=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>resolve({url,img,name:file.name});
+  img.onerror=()=>{URL.revokeObjectURL(url);resolve(null)};
+  img.src=url;
+ })));
+ const valid=loaded.filter(Boolean);
+ let nextDirection=items.length ? -items[items.length-1].direction : (Math.random()<0.5?1:-1);
+ items.push(...valid.map(item=>{const entry={...item,direction:nextDirection};nextDirection*=-1;return entry;}));
+ refresh();
+ $('status').textContent=`${items.length} foto(s) na sequência. A direção alterna a cada imagem.`; 
+ e.target.value='';
+};
+$('addTop').onclick=()=>$('files').click();
+$('play').onclick=play;
+$('prev').onclick=()=>{stop();selected=Math.max(0,selected-1);elapsed=selected*duration();renderAt(elapsed)};
+$('next').onclick=()=>{stop();selected=Math.min(items.length-1,selected+1);elapsed=selected*duration();renderAt(elapsed)};
+$('apply').onclick=()=>{if(!items.length){$('status').textContent='Adicione pelo menos uma foto.';return}$('status').textContent=`${items.length*2} keyframes criados · movimento suave aplicado.`;renderAt(selected*duration())};
+$('duration').oninput=()=>{$('durationVal').textContent=(duration()).toFixed(1).replace('.',',')+' s';refresh()};
+
+async function exportVideo(){
+ if(!items.length){$('status').textContent='Adicione fotos antes de exportar.';return}
+ if(typeof VideoEncoder==='undefined'){
+  $('status').textContent='Este navegador não oferece WebCodecs. Abra o MotionFrame em uma versão atual do Chrome ou Edge para exportar MP4.';
+  return;
+ }
+ stop();elapsed=0;
+ const button=$('exportTop');button.disabled=true;button.textContent='Preparando…';
+ $('status').textContent='Preparando exportação MP4 quadro a quadro…';
+ try{
+  const fps=30,total=totalDuration(),frameCount=Math.ceil(total*fps);
+  const target=new BufferTarget();
+  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target});
+  const source=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:8000000,latencyMode:'quality',hardwareAcceleration:'prefer-hardware'})});
+  output.addVideoTrack(source,{frameRate:fps});
+  await output.start();
+  for(let frame=0;frame<frameCount;frame++){
+   const timestamp=frame/fps;
+   renderAt(Math.min(timestamp,Math.max(0,total-1/fps)),false);
+   await source.add(timestamp,1/fps);
+   if(frame%15===0 || frame===frameCount-1){
+    const pct=Math.round((frame+1)/frameCount*100);
+    button.textContent=`Exportando ${pct}%`;
+    $('status').textContent=`Codificando MP4 quadro a quadro: ${pct}% (${frame+1}/${frameCount} quadros).`;
+    await new Promise(resolve=>setTimeout(resolve,0));
+   }
+  }
+  source.close();
+  await output.finalize();
+  const blob=new Blob([target.buffer],{type:'video/mp4'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='motionframe-edicao.mp4';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  $('status').textContent=`MP4 exportado: ${frameCount} quadros a 30 FPS.`;
+ }catch(err){
+  console.error(err);
+  $('status').textContent='Falha na exportação MP4. Verifique suporte WebCodecs/AVC e memória disponível. '+(err?.message||'');
+ }finally{
+  button.disabled=false;button.textContent='Exportar';renderAt(0);
+ }
+}
+$('exportTop').onclick=exportVideo;
+drawPlaceholder();
+</script>
+</body>
+</html>
