@@ -340,7 +340,7 @@ class MainActivity : ComponentActivity() {
         playButton.text = "Reproduzir prévia"
     }
 
-    @androidx.annotation.OptIn(UnstableApi::class)
+    @OptIn(UnstableApi::class)
     private fun startExport() {
         if (photos.isEmpty() || exporting) return
         stopPreview()
