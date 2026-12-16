@@ -1,4 +1,4 @@
-# MotionFrame CI configuration
+# MotionFrame CI configuration — Kotlin/Java 17 and portrait render validation
 name: Build MotionFrame Android APK
 on:
   workflow_dispatch:
