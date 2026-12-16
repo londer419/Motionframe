@@ -2,7 +2,8 @@
 Date: 2026-12-16
 
 ## Implemented in this update
-- Added a deterministic camera motion engine: 1.5× zoom, horizontal-only translation, smooth-step easing and alternating per-image direction.
+- Added a deterministic camera motion engine: 1.5× zoom, aspect-aware 9:16 crop, horizontal-only translation, smooth-step easing and alternating per-image direction.
+- Combined portrait crop and pan into one Media3 matrix transformation so landscape photos pan across their full source width rather than a pre-cropped center strip.
 - Added a portrait preview with asynchronous, sampled bitmap decoding.
 - Added additive multi-photo selection, per-photo duration controls, reordering and removal on Android.
 - Replaced the background-thread Transformer start with application-thread lifecycle handling.
@@ -19,7 +20,7 @@ Date: 2026-12-16
 - Do not treat this report or a successful CI compile as release certification.
 
 ## Outstanding release gates
-- Confirm Android compilation against the pinned Media3 1.5.1 dependency.
+- Confirm Android compilation against the pinned Media3 1.5.1 dependency. An initial compile found a wrong Effects import; the package was corrected and a new CI run is required to confirm the fix.
 - Confirm Web typecheck/build against Mediabunny 1.66.7.
 - Inspect generated MP4 metadata and frame samples.
 - Validate portrait output orientation and EXIF-rotated image parity.
