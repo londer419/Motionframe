@@ -15,8 +15,9 @@ Date: 2026-12-16
 
 ## Verification status
 - Source changes are committed to the GitHub repository.
-- No successful build result for these latest commits has yet been confirmed in this report.
-- No physical Android device, Moto G42, or browser export test was executed in this environment.
+- Web CI: typecheck and production build passed; GitHub Pages deployment completed successfully.
+- Android CI: JVM tests for the latest preview viewport commit passed; APK assembly was still running when this report was updated.
+- No physical Android device or Moto G42 export test was executed in this environment. Browser MP4 export was typechecked and built, but not exercised in a real browser session.
 - Do not treat this report or a successful CI compile as release certification.
 
 ## Outstanding release gates
