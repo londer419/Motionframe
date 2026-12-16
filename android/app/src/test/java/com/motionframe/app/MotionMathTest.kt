@@ -41,4 +41,18 @@ class MotionMathTest {
         assertEquals(-0.5f, MotionMath.horizontalTranslation(0f, false), 0.0001f)
         assertEquals(0.5f, MotionMath.horizontalTranslation(1f, false), 0.0001f)
     }
+    @Test fun itemProgressResetsForEachPhotoOnConcatenatedTimeline() {
+        val duration = 2_000_000L
+        assertEquals(0f, MotionMath.itemProgress(0L, 0L, duration), 0.0001f)
+        assertEquals(0.5f, MotionMath.itemProgress(1_000_000L, 0L, duration), 0.0001f)
+        assertEquals(1f, MotionMath.itemProgress(2_000_000L, 0L, duration), 0.0001f)
+        assertEquals(0f, MotionMath.itemProgress(2_000_000L, 2_000_000L, duration), 0.0001f)
+        assertEquals(0.5f, MotionMath.itemProgress(3_000_000L, 2_000_000L, duration), 0.0001f)
+        assertEquals(1f, MotionMath.itemProgress(4_000_000L, 2_000_000L, duration), 0.0001f)
+    }
+
+    @Test fun itemProgressClampsOutsideItsTimeWindow() {
+        assertEquals(0f, MotionMath.itemProgress(500_000L, 1_000_000L, 2_000_000L), 0.0001f)
+        assertEquals(1f, MotionMath.itemProgress(4_000_000L, 1_000_000L, 2_000_000L), 0.0001f)
+    }
 }
