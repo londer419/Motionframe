@@ -1,3 +1,4 @@
+# MotionFrame CI configuration
 name: Android CI
 on:
   push:
