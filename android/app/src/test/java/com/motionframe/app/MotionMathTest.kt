@@ -25,9 +25,19 @@ class MotionMathTest {
         assertTrue(MotionMath.directionFor(1, false))
     }
 
+    @Test fun coverScalesPreserveAspectAndCoverPortraitFrame() {
+        val landscape = MotionMath.coverScales(1920, 1080)
+        assertTrue(landscape.first > landscape.second)
+        val portrait = MotionMath.coverScales(1080, 1920)
+        assertEquals(1.5f, portrait.first, 0.0001f)
+        assertEquals(1.5f, portrait.second, 0.0001f)
+    }
+
     @Test fun horizontalTranslationNeverChangesVerticalAxis() {
         assertEquals(0.5f, MotionMath.horizontalTranslation(0f, true), 0.0001f)
         assertEquals(-0.5f, MotionMath.horizontalTranslation(1f, true), 0.0001f)
+        assertEquals(2f, MotionMath.horizontalTranslation(0f, true, 2f), 0.0001f)
+        assertEquals(-2f, MotionMath.horizontalTranslation(1f, true, 2f), 0.0001f)
         assertEquals(-0.5f, MotionMath.horizontalTranslation(0f, false), 0.0001f)
         assertEquals(0.5f, MotionMath.horizontalTranslation(1f, false), 0.0001f)
     }
