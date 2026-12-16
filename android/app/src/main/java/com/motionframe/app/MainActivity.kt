@@ -36,7 +36,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
-import androidx.media3.effect.Effects
+import androidx.media3.transformer.Effects
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
