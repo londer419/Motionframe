@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(Color.LTGRAY)
         }
         preview = MotionPreviewView(this)
-        val previewParams = LinearLayout.LayoutParams(dp(169), dp(300)).apply { gravity = Gravity.CENTER }
+        val previewParams = LinearLayout.LayoutParams(dp(180), dp(320)).apply { gravity = Gravity.CENTER }
         previewParams.topMargin = dp(12)
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
