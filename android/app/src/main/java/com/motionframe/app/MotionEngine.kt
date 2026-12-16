@@ -35,6 +35,13 @@ object MotionMath {
         return if (movesRight) maxTranslation * (1f - 2f * eased)
         else maxTranslation * (-1f + 2f * eased)
     }
+
+    /** Converts a composition-timeline timestamp into this photo's local animation progress. */
+    fun itemProgress(presentationTimeUs: Long, itemStartTimeUs: Long, durationUs: Long): Float {
+        if (durationUs <= 0L) return 1f
+        val localTimeUs = (presentationTimeUs - itemStartTimeUs).coerceAtLeast(0L)
+        return (localTimeUs.toDouble() / durationUs.toDouble()).toFloat().coerceIn(0f, 1f)
+    }
 }
 
 /**
@@ -46,6 +53,7 @@ object MotionMath {
 @OptIn(UnstableApi::class)
 class CinematicPanTransformation(
     private val durationUs: Long,
+    private val itemStartTimeUs: Long,
     private val movesRight: Boolean
 ) : MatrixTransformation {
     private var scaleX = 1.5f
@@ -59,8 +67,7 @@ class CinematicPanTransformation(
     }
 
     override fun getMatrix(presentationTimeUs: Long): Matrix {
-        val progress = if (durationUs <= 0L) 1f
-        else (presentationTimeUs.toFloat() / durationUs.toFloat()).coerceIn(0f, 1f)
+        val progress = MotionMath.itemProgress(presentationTimeUs, itemStartTimeUs, durationUs)
         val tx = MotionMath.horizontalTranslation(progress, movesRight, scaleX - 1f)
         return Matrix().apply {
             setValues(
