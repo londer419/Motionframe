@@ -38,6 +38,17 @@ jobs:
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Create source backup and update report bundle
+        run: |
+          mkdir -p dist
+          zip -r dist/MotionFrame-source-backup.zip android web BACKUPS .github/workflows README.md CHANGELOG.md
+      - name: Upload source backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionFrame-source-backup
+          path: dist/MotionFrame-source-backup.zip
+          if-no-files-found: error
+          retention-days: 90
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
