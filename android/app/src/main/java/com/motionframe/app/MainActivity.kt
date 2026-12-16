@@ -37,7 +37,6 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.effect.Effects
-import androidx.media3.effect.Presentation
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -359,16 +358,13 @@ class MainActivity : ComponentActivity() {
                     .setUri(photo.uri)
                     .setImageDurationMs(photo.durationSeconds * 1000L)
                     .build()
-                val presentation = Presentation.createForWidthAndHeight(
-                    1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
-                )
                 val pan = CinematicPanTransformation(
                     durationUs,
                     MotionMath.directionFor(index, firstMovesRight)
                 )
                 EditedMediaItem.Builder(image)
                     .setFrameRate(30)
-                    .setEffects(Effects(emptyList(), listOf(presentation, pan)))
+                    .setEffects(Effects(emptyList(), listOf(pan)))
                     .build()
             }
             val sequence = EditedMediaItemSequence.Builder(editedItems).build()
