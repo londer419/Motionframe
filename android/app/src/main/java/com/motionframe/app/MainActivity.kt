@@ -119,73 +119,117 @@ class MainActivity : ComponentActivity() {
     private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
-            setBackgroundColor(Color.rgb(9, 11, 16))
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+            setBackgroundColor(Color.rgb(7, 10, 15))
         }
-        val title = TextView(this).apply {
+        val brand = TextView(this).apply {
             text = "MOTIONFRAME"
-            textSize = 24f
+            textSize = 25f
+            letterSpacing = 0.08f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(242, 246, 250))
+            typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
         }
         val subtitle = TextView(this).apply {
-            text = "EDITOR CINEMATOGRÁFICO · 9:16"
-            textSize = 12f
+            text = "CINEMATIC PHOTO STUDIO   /   9:16"
+            textSize = 10f
+            letterSpacing = 0.14f
             gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(124, 145, 158))
+            setPadding(0, dp(3), 0, dp(12))
         }
         preview = MotionPreviewView(this)
-        val previewParams = LinearLayout.LayoutParams(dp(180), dp(320)).apply { gravity = Gravity.CENTER }
-        previewParams.topMargin = dp(12)
+        val previewParams = LinearLayout.LayoutParams(dp(184), dp(326)).apply { gravity = Gravity.CENTER }
+        previewParams.topMargin = dp(5)
+        preview.background = roundedSurface(Color.rgb(15, 22, 29), dp(14))
+        preview.clipToOutline = true
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(0, dp(13), 0, dp(7))
         }
         playButton = Button(this).apply {
-            text = "Reproduzir prévia"
+            text = "▶  PRÉVIA"
             isEnabled = false
             setOnClickListener { togglePreview() }
         }
         val selectButton = Button(this).apply {
-            text = "Adicionar fotografias"
+            text = "+  FOTOS"
             setOnClickListener { picker.launch(arrayOf("image/*")) }
         }
-        controls.addView(playButton)
-        controls.addView(selectButton)
+        styleActionButton(playButton, false)
+        styleActionButton(selectButton, true)
+        controls.addView(playButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(7) })
+        controls.addView(selectButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(7) })
         status = TextView(this).apply {
-            text = "Selecione várias fotografias para começar."
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
+            text = "SELECIONE FOTOGRAFIAS PARA COMEÇAR"
+            textSize = 10f
+            letterSpacing = 0.07f
+            setTextColor(Color.rgb(139, 160, 170))
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(dp(4), dp(10), dp(4), dp(13))
         }
-        photoList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val listScroll = ScrollView(this).apply { addView(photoList) }
+        photoList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val listScroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            addView(photoList)
+        }
         val listParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(101, 213, 196))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(35, 48, 56))
             visibility = View.GONE
         }
         exportButton = Button(this).apply {
-            text = "Exportar MP4 · 1080 × 1920"
+            text = "EXPORTAR MP4     ·     1080 × 1920"
             isEnabled = false
             setOnClickListener { startExport() }
         }
+        styleActionButton(exportButton, true)
         cancelButton = Button(this).apply {
-            text = "Cancelar exportação"
+            text = "CANCELAR EXPORTAÇÃO"
             visibility = View.GONE
             setOnClickListener { cancelExport() }
         }
-        root.addView(title)
+        styleActionButton(cancelButton, false)
+        root.addView(brand)
         root.addView(subtitle)
         root.addView(preview, previewParams)
         root.addView(controls)
         root.addView(status)
         root.addView(listScroll, listParams)
-        root.addView(progress)
-        root.addView(exportButton)
+        root.addView(progress, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)))
+        root.addView(exportButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(9) })
         root.addView(cancelButton)
         setContentView(root)
+    }
+
+    private fun roundedSurface(color: Int, radius: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+        }
+
+    private fun styleActionButton(button: Button, primary: Boolean) {
+        button.background = roundedSurface(
+            if (primary) Color.rgb(93, 199, 183) else Color.rgb(25, 37, 45),
+            dp(10)
+        )
+        button.backgroundTintList = null
+        button.stateListAnimator = null
+        button.setTextColor(if (primary) Color.rgb(5, 18, 20) else Color.rgb(207, 222, 225))
+        button.textSize = 11f
+        button.letterSpacing = 0.04f
+        button.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        button.isAllCaps = false
+        button.minHeight = 0
+        button.minimumHeight = 0
+        button.setPadding(dp(9), 0, dp(9), 0)
     }
 
     private fun renderPhotoList() {
@@ -194,27 +238,38 @@ class MainActivity : ComponentActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), dp(6), dp(4), dp(6))
+                setPadding(dp(9), dp(9), dp(7), dp(9))
+                background = roundedSurface(
+                    if (index == previewIndex) Color.rgb(20, 38, 43) else Color.rgb(14, 20, 27),
+                    dp(12)
+                )
+                clipToOutline = true
             }
             val thumb = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = LinearLayout.LayoutParams(dp(54), dp(64))
+                layoutParams = LinearLayout.LayoutParams(dp(58), dp(70))
+                background = roundedSurface(Color.rgb(28, 40, 46), dp(8))
+                clipToOutline = true
             }
             row.addView(thumb)
             loadThumbnail(photo.uri, thumb)
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), 0, dp(4), 0)
+                setPadding(dp(10), 0, dp(4), 0)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val label = TextView(this).apply {
                 text = "Fotografia ${index + 1} · ${photo.durationSeconds}s"
-                setTextColor(Color.WHITE)
+                setTextColor(Color.rgb(235, 243, 244))
                 textSize = 13f
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
             val duration = SeekBar(this).apply {
                 max = 14
                 progress = photo.durationSeconds - 1
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(101, 213, 196))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(101, 213, 196))
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 70, 76))
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                         if (fromUser) {
@@ -229,19 +284,49 @@ class MainActivity : ComponentActivity() {
             details.addView(label)
             details.addView(duration)
             row.addView(details)
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
             val up = Button(this).apply {
                 text = "↑"
+                background = roundedSurface(Color.rgb(28, 43, 50), dp(7))
+                backgroundTintList = null
+                stateListAnimator = null
+                setTextColor(Color.rgb(137, 218, 205))
+                textSize = 14f
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = dp(34)
+                setPadding(0, dp(3), 0, dp(3))
                 isEnabled = index > 0
                 setOnClickListener { movePhoto(index, -1) }
             }
             val down = Button(this).apply {
                 text = "↓"
+                background = roundedSurface(Color.rgb(28, 43, 50), dp(7))
+                backgroundTintList = null
+                stateListAnimator = null
+                setTextColor(Color.rgb(137, 218, 205))
+                textSize = 14f
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = dp(34)
+                setPadding(0, dp(3), 0, dp(3))
                 isEnabled = index < photos.lastIndex
                 setOnClickListener { movePhoto(index, 1) }
             }
             val remove = Button(this).apply {
                 text = "×"
+                background = roundedSurface(Color.rgb(28, 43, 50), dp(7))
+                backgroundTintList = null
+                stateListAnimator = null
+                setTextColor(Color.rgb(137, 218, 205))
+                textSize = 14f
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = dp(34)
+                setPadding(0, dp(3), 0, dp(3))
                 setOnClickListener {
                     photos.removeAt(index)
                     stopPreview()
