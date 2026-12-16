@@ -12,6 +12,7 @@ import androidx.media3.effect.MatrixTransformation
 object MotionMath {
     const val OUTPUT_WIDTH = 1080
     const val OUTPUT_HEIGHT = 1920
+    const val OUTPUT_FRAME_RATE = 30
     private const val OUTPUT_ASPECT = OUTPUT_WIDTH.toFloat() / OUTPUT_HEIGHT.toFloat()
 
     fun smoothStep(value: Float): Float {
