@@ -24,7 +24,6 @@ import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.MediaItem
@@ -54,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var firstMovesRight = Random.nextBoolean()
     private var transformer: Transformer? = null
     private var exporting = false
+    private var activeOutputFile: File? = null
     private var previewStartedAt = 0L
     private var previewRunning = false
     private var previewIndex = -1
@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var exportButton: Button
+    private lateinit var cancelButton: Button
     private lateinit var playButton: Button
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -171,6 +172,11 @@ class MainActivity : ComponentActivity() {
             isEnabled = false
             setOnClickListener { startExport() }
         }
+        cancelButton = Button(this).apply {
+            text = "Cancelar exportação"
+            visibility = View.GONE
+            setOnClickListener { cancelExport() }
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(preview, previewParams)
@@ -179,6 +185,7 @@ class MainActivity : ComponentActivity() {
         root.addView(listScroll, listParams)
         root.addView(progress)
         root.addView(exportButton)
+        root.addView(cancelButton)
         setContentView(root)
     }
 
@@ -251,6 +258,12 @@ class MainActivity : ComponentActivity() {
             actions.addView(down)
             actions.addView(remove)
             row.addView(actions)
+            row.setOnClickListener {
+                stopPreview()
+                showPreviewPhoto(index)
+                preview.setProgress(0f)
+                status.text = "Fotografia ${index + 1} selecionada para prévia."
+            }
             photoList.addView(row)
         }
         exportButton.isEnabled = photos.isNotEmpty() && !exporting
@@ -290,13 +303,15 @@ class MainActivity : ComponentActivity() {
     private fun showPreviewPhoto(index: Int) {
         if (index !in photos.indices) return
         previewIndex = index
+        preview.setBitmap(null)
+        previewBitmap?.recycle()
+        previewBitmap = null
         val generation = ++previewGeneration
         val uri = photos[index].uri
         ioExecutor.execute {
             val bitmap = decodeBitmap(uri, 1440, 1920)
             runOnUiThread {
                 if (generation == previewGeneration && !isFinishing) {
-                    previewBitmap?.recycle()
                     previewBitmap = bitmap
                     preview.setBitmap(bitmap)
                     preview.setCamera(index, MotionMath.directionFor(index, firstMovesRight))
@@ -333,8 +348,10 @@ class MainActivity : ComponentActivity() {
         exportButton.isEnabled = false
         progress.progress = 0
         progress.visibility = View.VISIBLE
+        cancelButton.visibility = View.VISIBLE
         status.text = "Preparando renderização…"
         val output = File(cacheDir, "motionframe-${System.currentTimeMillis()}.mp4")
+        activeOutputFile = output
         try {
             val editedItems = photos.mapIndexed { index, photo ->
                 val durationUs = photo.durationSeconds * 1_000_000L
@@ -428,10 +445,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun cancelExport() {
+        if (!exporting) return
+        try { transformer?.cancel() } catch (_: IllegalStateException) { }
+        activeOutputFile?.delete()
+        mainHandler.removeCallbacks(progressTicker)
+        finishExport("Exportação cancelada.")
+    }
+
     private fun finishExport(message: String) {
         exporting = false
         transformer = null
         progress.visibility = View.GONE
+        cancelButton.visibility = View.GONE
+        activeOutputFile = null
         status.text = message
         exportButton.isEnabled = photos.isNotEmpty()
     }
@@ -440,6 +467,7 @@ class MainActivity : ComponentActivity() {
         stopPreview()
         mainHandler.removeCallbacks(progressTicker)
         if (exporting) transformer?.cancel()
+        activeOutputFile?.delete()
         previewBitmap?.recycle()
         ioExecutor.shutdown()
         super.onDestroy()
