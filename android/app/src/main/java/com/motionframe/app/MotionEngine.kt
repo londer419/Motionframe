@@ -3,7 +3,6 @@ package com.motionframe.app
 import android.graphics.Matrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
-import kotlin.math.max
 
 /**
  * Shared timing and camera-motion rules used by preview and export.
