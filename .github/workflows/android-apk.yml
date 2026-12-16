@@ -29,6 +29,8 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Run unit tests
+        run: gradle --no-daemon -p android :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon -p android :app:assembleDebug
       - name: Verify APK
