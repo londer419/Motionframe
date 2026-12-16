@@ -2,6 +2,9 @@ name: Deploy MotionFrame to GitHub Pages
 on:
   push:
     branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,16 +18,26 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build Web application
+        working-directory: web
+        run: |
+          npm install --no-package-lock
+          npm run typecheck
+          npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: web/dist
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
