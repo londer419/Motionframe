@@ -462,7 +462,6 @@ class MainActivity : ComponentActivity() {
             val composition = Composition.Builder(sequence).build()
             val encoderSettings = VideoEncoderSettings.Builder()
                 .setBitrate(8_000_000)
-                .setRepeatPreviousFrameIntervalUs(33_333L)
                 .build()
             val encoderFactory = DefaultEncoderFactory.Builder(this)
                 .setRequestedVideoEncoderSettings(encoderSettings)
