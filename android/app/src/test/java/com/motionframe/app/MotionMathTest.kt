@@ -55,4 +55,13 @@ class MotionMathTest {
         assertEquals(0f, MotionMath.itemProgress(500_000L, 1_000_000L, 2_000_000L), 0.0001f)
         assertEquals(1f, MotionMath.itemProgress(4_000_000L, 1_000_000L, 2_000_000L), 0.0001f)
     }
+    @Test fun outputDimensionsAreExactPortraitNineBySixteen() {
+        assertEquals(1080, MotionMath.OUTPUT_WIDTH)
+        assertEquals(1920, MotionMath.OUTPUT_HEIGHT)
+        assertEquals(9f / 16f, MotionMath.OUTPUT_WIDTH.toFloat() / MotionMath.OUTPUT_HEIGHT, 0.0001f)
+    }
+
+    @Test fun outputFrameRateIsThirtyFramesPerSecond() {
+        assertEquals(30, MotionMath.OUTPUT_FRAME_RATE)
+    }
 }
