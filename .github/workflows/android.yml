@@ -1,4 +1,4 @@
-# MotionFrame CI configuration
+# MotionFrame CI configuration — Kotlin/Java 17 and portrait render validation
 name: Android CI
 on:
   push:
