@@ -111,10 +111,8 @@ export default function App() {
       }
     }
     if (added.length) {
-      setPhotos(old => {
-        if (!old.length) setFirstMovesRight(Math.random() < 0.5);
-        return [...old, ...added];
-      });
+      if (!photos.length) setFirstMovesRight(Math.random() < 0.5);
+      setPhotos(old => [...old, ...added]);
       setElapsed(0);
       setActive(0);
       setMessage(`${added.length} fotografia(s) adicionada(s).`);
