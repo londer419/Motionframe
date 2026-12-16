@@ -7,6 +7,12 @@ android {
     namespace = "com.motionframe.app"
     compileSdk = 35
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+
     defaultConfig {
         applicationId = "com.motionframe.app"
         minSdk = 29
