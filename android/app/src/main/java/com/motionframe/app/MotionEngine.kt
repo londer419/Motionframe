@@ -28,6 +28,7 @@ object MotionMath {
  * No Y translation or rotation is ever introduced.
  */
 @UnstableApi
+@OptIn(UnstableApi::class)
 class CinematicPanTransformation(
     private val durationUs: Long,
     private val movesRight: Boolean
