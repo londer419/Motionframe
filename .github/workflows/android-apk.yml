@@ -1,3 +1,4 @@
+# MotionFrame CI configuration
 name: Build MotionFrame Android APK
 on:
   workflow_dispatch:
