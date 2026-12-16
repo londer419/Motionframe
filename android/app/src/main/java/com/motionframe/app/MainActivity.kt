@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(Color.LTGRAY)
         }
         preview = MotionPreviewView(this)
-        val previewParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300))
+        val previewParams = LinearLayout.LayoutParams(dp(169), dp(300)).apply { gravity = Gravity.CENTER }
         previewParams.topMargin = dp(12)
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -377,7 +377,10 @@ class MainActivity : ComponentActivity() {
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (!exporting) { output.delete(); return }
                         mainHandler.removeCallbacks(progressTicker)
+                        cancelButton.visibility = View.GONE
+                        status.text = "Renderização concluída. Salvando na galeria…"
                         saveToGallery(output)
                     }
 
@@ -386,6 +389,7 @@ class MainActivity : ComponentActivity() {
                         exportResult: ExportResult,
                         exportException: ExportException
                     ) {
+                        if (!exporting) { output.delete(); return }
                         mainHandler.removeCallbacks(progressTicker)
                         finishExport("Falha na renderização: ${exportException.message}")
                         output.delete()
@@ -436,11 +440,11 @@ class MainActivity : ComponentActivity() {
                 val publish = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 contentResolver.update(destination!!, publish, null, null)
                 source.delete()
-                runOnUiThread { finishExport("Vídeo salvo em Filmes/MotionFrame.") }
+                runOnUiThread { if (!isFinishing && !isDestroyed) finishExport("Vídeo salvo em Filmes/MotionFrame.") }
             } catch (error: Exception) {
                 destination?.let { contentResolver.delete(it, null, null) }
                 source.delete()
-                runOnUiThread { finishExport("Falha ao salvar o MP4: ${error.message}") }
+                runOnUiThread { if (!isFinishing && !isDestroyed) finishExport("Falha ao salvar o MP4: ${error.message}") }
             }
         }
     }
@@ -457,6 +461,7 @@ class MainActivity : ComponentActivity() {
         exporting = false
         transformer = null
         progress.visibility = View.GONE
+        progress.progress = 0
         cancelButton.visibility = View.GONE
         activeOutputFile = null
         status.text = message
@@ -466,7 +471,10 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         stopPreview()
         mainHandler.removeCallbacks(progressTicker)
-        if (exporting) transformer?.cancel()
+        if (exporting) {
+            exporting = false
+            try { transformer?.cancel() } catch (_: IllegalStateException) { }
+        }
         activeOutputFile?.delete()
         previewBitmap?.recycle()
         ioExecutor.shutdown()
