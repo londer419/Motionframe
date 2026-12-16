@@ -1,156 +1,487 @@
 package com.motionframe.app
 
-import android.app.Activity
 import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
-import android.widget.*
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.effect.Effects
+import androidx.media3.effect.Presentation
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.random.Random
+
+private data class PhotoEntry(val uri: Uri, var durationSeconds: Int = 3)
 
 class MainActivity : ComponentActivity() {
-    private val photos = mutableListOf<Uri>()
-    private lateinit var status: TextView
-    private lateinit var exportButton: Button
-    private var secondsPerPhoto = 3L
+    private val photos = mutableListOf<PhotoEntry>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var firstMovesRight = Random.nextBoolean()
+    private var transformer: Transformer? = null
+    private var exporting = false
+    private var previewStartedAt = 0L
+    private var previewRunning = false
+    private var previewIndex = -1
+    private var previewBitmap: Bitmap? = null
+    private var previewGeneration = 0
+    private val progressHolder = ProgressHolder()
 
-    private val picker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        photos.clear()
-        photos.addAll(uris)
-        status.text = if (photos.isEmpty()) "Nenhuma foto selecionada" else "${photos.size} foto(s) selecionada(s)"
-        exportButton.isEnabled = photos.isNotEmpty()
+    private lateinit var preview: MotionPreviewView
+    private lateinit var photoList: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var exportButton: Button
+    private lateinit var playButton: Button
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            if (photos.isEmpty()) firstMovesRight = Random.nextBoolean()
+            uris.forEach { uri ->
+                try {
+                    contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: SecurityException) {
+                    // Some document providers do not offer persistable grants; the URI remains usable for this session.
+                }
+                if (photos.none { it.uri == uri }) photos.add(PhotoEntry(uri))
+            }
+            renderPhotoList()
+            status.text = "${photos.size} fotografia(s) no projeto."
+            showPreviewPhoto(0)
+        }
+    }
+
+    private val previewTicker = object : Runnable {
+        override fun run() {
+            if (!previewRunning || photos.isEmpty()) return
+            val totalMs = photos.sumOf { it.durationSeconds * 1000L }
+            val elapsed = (SystemClock.elapsedRealtime() - previewStartedAt).coerceAtLeast(0L)
+            if (elapsed >= totalMs) {
+                previewRunning = false
+                previewIndex = photos.lastIndex
+                preview.setProgress(1f)
+                playButton.text = "Reproduzir prévia"
+                return
+            }
+            var offset = 0L
+            var index = 0
+            while (index < photos.lastIndex && elapsed >= offset + photos[index].durationSeconds * 1000L) {
+                offset += photos[index].durationSeconds * 1000L
+                index++
+            }
+            if (index != previewIndex) showPreviewPhoto(index)
+            val duration = photos[index].durationSeconds * 1000L
+            preview.setCamera(index, MotionMath.directionFor(index, firstMovesRight))
+            preview.setProgress(((elapsed - offset).toFloat() / duration).coerceIn(0f, 1f))
+            mainHandler.postDelayed(this, 33L)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        buildInterface()
+    }
+
+    private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(28, 36, 28, 24)
-            setBackgroundColor(0xFF090B10.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setBackgroundColor(Color.rgb(9, 11, 16))
         }
         val title = TextView(this).apply {
             text = "MOTIONFRAME"
-            textSize = 26f
-            setTextColor(0xFFF3F6FB.toInt())
+            textSize = 24f
             gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
         }
         val subtitle = TextView(this).apply {
-            text = "Editor de fotos · Android nativo"
-            textSize = 14f
-            setTextColor(0xFF9AA8BB.toInt())
-            gravity = Gravity.CENTER
-        }
-        val choose = Button(this).apply {
-            text = "Adicionar fotos"
-            setOnClickListener { picker.launch("image/*") }
-        }
-        val durationLabel = TextView(this).apply {
-            text = "Duração de cada foto: 3 segundos"
-            setTextColor(0xFFF3F6FB.toInt())
-            textSize = 15f
-        }
-        val duration = SeekBar(this).apply {
-            max = 7
-            progress = 2
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
-                    secondsPerPhoto = (value + 1).toLong()
-                    durationLabel.text = "Duração de cada foto: $secondsPerPhoto segundos"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        }
-        status = TextView(this).apply {
-            text = "Selecione fotos para criar um vídeo vertical."
-            setTextColor(0xFFB8C2D3.toInt())
-            textSize = 14f
-            gravity = Gravity.CENTER
-        }
-        exportButton = Button(this).apply {
-            text = "Exportar MP4"
-            isEnabled = false
-            setOnClickListener { exportSlideshow() }
-        }
-        val note = TextView(this).apply {
-            text = "Versão alfa: exportação nativa de sequência de fotos. A animação panorâmica cinematográfica ainda não está incluída nesta compilação."
-            setTextColor(0xFFFFD18A.toInt())
+            text = "EDITOR CINEMATOGRÁFICO · 9:16"
             textSize = 12f
             gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
         }
-        listOf(title, subtitle, choose, durationLabel, duration, status, exportButton, note).forEach {
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = 18
-            root.addView(it, lp)
+        preview = MotionPreviewView(this)
+        val previewParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300))
+        previewParams.topMargin = dp(12)
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
+        playButton = Button(this).apply {
+            text = "Reproduzir prévia"
+            isEnabled = false
+            setOnClickListener { togglePreview() }
+        }
+        val selectButton = Button(this).apply {
+            text = "Adicionar fotografias"
+            setOnClickListener { picker.launch(arrayOf("image/*")) }
+        }
+        controls.addView(playButton)
+        controls.addView(selectButton)
+        status = TextView(this).apply {
+            text = "Selecione várias fotografias para começar."
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        photoList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val listScroll = ScrollView(this).apply { addView(photoList) }
+        val listParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }
+        exportButton = Button(this).apply {
+            text = "Exportar MP4 · 1080 × 1920"
+            isEnabled = false
+            setOnClickListener { startExport() }
+        }
+        root.addView(title)
+        root.addView(subtitle)
+        root.addView(preview, previewParams)
+        root.addView(controls)
+        root.addView(status)
+        root.addView(listScroll, listParams)
+        root.addView(progress)
+        root.addView(exportButton)
         setContentView(root)
     }
 
-    private fun exportSlideshow() {
-        if (photos.isEmpty()) return
-        exportButton.isEnabled = false
-        status.text = "Preparando vídeo…"
-        Thread {
-            try {
-                val edited = photos.map { uri ->
-                    val mediaItem = MediaItem.Builder()
-                        .setUri(uri)
-                        .setImageDurationMs(secondsPerPhoto * 1000)
-                        .build()
-                    EditedMediaItem.Builder(mediaItem).build()
-                }
-                val sequence = EditedMediaItemSequence.Builder(edited).build()
-                val composition = Composition.Builder(sequence).build()
-                val output = File(cacheDir, "motionframe-${System.currentTimeMillis()}.mp4")
-                val transformer = Transformer.Builder(this)
-                    .addListener(object : Transformer.Listener {
-                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                            runOnUiThread {
-                                try {
-                                    val values = ContentValues().apply {
-                                        put(MediaStore.Video.Media.DISPLAY_NAME, "MotionFrame-${System.currentTimeMillis()}.mp4")
-                                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                                        put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MotionFrame")
-                                    }
-                                    val dest = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                                        ?: throw IllegalStateException("Não foi possível criar o arquivo na galeria")
-                                    contentResolver.openOutputStream(dest)?.use { stream -> output.inputStream().use { it.copyTo(stream) } }
-                                    output.delete()
-                                    status.text = "Vídeo salvo em Filmes/MotionFrame."
-                                    exportButton.isEnabled = true
-                                } catch (e: Exception) {
-                                    status.text = "Falha ao salvar: ${e.message}"
-                                    exportButton.isEnabled = true
-                                }
-                            }
+    private fun renderPhotoList() {
+        photoList.removeAllViews()
+        photos.forEachIndexed { index, photo ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+            }
+            val thumb = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = LinearLayout.LayoutParams(dp(54), dp(64))
+            }
+            row.addView(thumb)
+            loadThumbnail(photo.uri, thumb)
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), 0, dp(4), 0)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val label = TextView(this).apply {
+                text = "Fotografia ${index + 1} · ${photo.durationSeconds}s"
+                setTextColor(Color.WHITE)
+                textSize = 13f
+            }
+            val duration = SeekBar(this).apply {
+                max = 14
+                progress = photo.durationSeconds - 1
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                        if (fromUser) {
+                            photo.durationSeconds = value + 1
+                            label.text = "Fotografia ${index + 1} · ${photo.durationSeconds}s"
                         }
-                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                            runOnUiThread {
-                                status.text = "Falha na codificação: ${exportException.message}"
-                                exportButton.isEnabled = true
-                            }
-                        }
-                    }).build()
-                runOnUiThread { status.text = "Codificando com o mecanismo nativo do Android…" }
-                transformer.start(composition, output.absolutePath)
-            } catch (e: Exception) {
-                runOnUiThread {
-                    status.text = "Erro: ${e.message}"
-                    exportButton.isEnabled = true
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) { renderPhotoList() }
+                })
+            }
+            details.addView(label)
+            details.addView(duration)
+            row.addView(details)
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val up = Button(this).apply {
+                text = "↑"
+                isEnabled = index > 0
+                setOnClickListener { movePhoto(index, -1) }
+            }
+            val down = Button(this).apply {
+                text = "↓"
+                isEnabled = index < photos.lastIndex
+                setOnClickListener { movePhoto(index, 1) }
+            }
+            val remove = Button(this).apply {
+                text = "×"
+                setOnClickListener {
+                    photos.removeAt(index)
+                    stopPreview()
+                    renderPhotoList()
+                    if (photos.isNotEmpty()) showPreviewPhoto(0) else {
+                        preview.setBitmap(null)
+                        playButton.isEnabled = false
+                        exportButton.isEnabled = false
+                    }
                 }
             }
-        }.start()
+            actions.addView(up)
+            actions.addView(down)
+            actions.addView(remove)
+            row.addView(actions)
+            photoList.addView(row)
+        }
+        exportButton.isEnabled = photos.isNotEmpty() && !exporting
+        playButton.isEnabled = photos.isNotEmpty()
+    }
+
+    private fun movePhoto(index: Int, delta: Int) {
+        val target = index + delta
+        if (target !in photos.indices) return
+        val item = photos.removeAt(index)
+        photos.add(target, item)
+        stopPreview()
+        renderPhotoList()
+        showPreviewPhoto(target)
+    }
+
+    private fun loadThumbnail(uri: Uri, target: ImageView) {
+        ioExecutor.execute {
+            val bitmap = decodeBitmap(uri, 160, 160)
+            runOnUiThread {
+                if (!isFinishing && bitmap != null) target.setImageBitmap(bitmap)
+            }
+        }
+    }
+
+    private fun decodeBitmap(uri: Uri, maxWidth: Int, maxHeight: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / sample > maxWidth * 2 || bounds.outHeight / sample > maxHeight * 2) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1); inPreferredConfig = Bitmap.Config.RGB_565 }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        } catch (_: Exception) { null }
+    }
+
+    private fun showPreviewPhoto(index: Int) {
+        if (index !in photos.indices) return
+        previewIndex = index
+        val generation = ++previewGeneration
+        val uri = photos[index].uri
+        ioExecutor.execute {
+            val bitmap = decodeBitmap(uri, 1440, 1920)
+            runOnUiThread {
+                if (generation == previewGeneration && !isFinishing) {
+                    previewBitmap?.recycle()
+                    previewBitmap = bitmap
+                    preview.setBitmap(bitmap)
+                    preview.setCamera(index, MotionMath.directionFor(index, firstMovesRight))
+                } else if (bitmap != null) bitmap.recycle()
+            }
+        }
+    }
+
+    private fun togglePreview() {
+        if (photos.isEmpty()) return
+        if (previewRunning) {
+            stopPreview()
+            return
+        }
+        previewRunning = true
+        previewStartedAt = SystemClock.elapsedRealtime()
+        previewIndex = -1
+        playButton.text = "Pausar prévia"
+        mainHandler.removeCallbacks(previewTicker)
+        mainHandler.post(previewTicker)
+    }
+
+    private fun stopPreview() {
+        previewRunning = false
+        mainHandler.removeCallbacks(previewTicker)
+        playButton.text = "Reproduzir prévia"
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun startExport() {
+        if (photos.isEmpty() || exporting) return
+        stopPreview()
+        exporting = true
+        exportButton.isEnabled = false
+        progress.progress = 0
+        progress.visibility = View.VISIBLE
+        status.text = "Preparando renderização…"
+        val output = File(cacheDir, "motionframe-${System.currentTimeMillis()}.mp4")
+        try {
+            val editedItems = photos.mapIndexed { index, photo ->
+                val durationUs = photo.durationSeconds * 1_000_000L
+                val image = MediaItem.Builder()
+                    .setUri(photo.uri)
+                    .setImageDurationMs(photo.durationSeconds * 1000L)
+                    .build()
+                val presentation = Presentation.createForWidthAndHeight(
+                    1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                )
+                val pan = CinematicPanTransformation(
+                    durationUs,
+                    MotionMath.directionFor(index, firstMovesRight)
+                )
+                EditedMediaItem.Builder(image)
+                    .setFrameRate(30)
+                    .setEffects(Effects(emptyList(), listOf(presentation, pan)))
+                    .build()
+            }
+            val sequence = EditedMediaItemSequence.Builder(editedItems).build()
+            val composition = Composition.Builder(sequence).build()
+            val activeTransformer = Transformer.Builder(this)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        mainHandler.removeCallbacks(progressTicker)
+                        saveToGallery(output)
+                    }
+
+                    override fun onError(
+                        composition: Composition,
+                        exportResult: ExportResult,
+                        exportException: ExportException
+                    ) {
+                        mainHandler.removeCallbacks(progressTicker)
+                        finishExport("Falha na renderização: ${exportException.message}")
+                        output.delete()
+                    }
+                }).build()
+            transformer = activeTransformer
+            status.text = "Renderizando movimento cinematográfico…"
+            activeTransformer.start(composition, output.absolutePath)
+            mainHandler.post(progressTicker)
+        } catch (error: Exception) {
+            output.delete()
+            finishExport("Não foi possível iniciar: ${error.message}")
+        }
+    }
+
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            val current = transformer ?: return
+            if (!exporting) return
+            try {
+                when (current.getProgress(progressHolder)) {
+                    Transformer.PROGRESS_STATE_AVAILABLE -> {
+                        progress.progress = progressHolder.progress
+                        status.text = "Exportando MP4… ${progressHolder.progress}%"
+                    }
+                    Transformer.PROGRESS_STATE_UNAVAILABLE -> status.text = "Preparando codificador de vídeo…"
+                }
+            } catch (_: IllegalStateException) { }
+            mainHandler.postDelayed(this, 250L)
+        }
+    }
+
+    private fun saveToGallery(source: File) {
+        ioExecutor.execute {
+            var destination: Uri? = null
+            try {
+                val values = android.content.ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "MotionFrame-${System.currentTimeMillis()}.mp4")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MotionFrame")
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                destination = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Não foi possível criar o arquivo na galeria")
+                contentResolver.openOutputStream(destination!!, "w")?.use { output ->
+                    source.inputStream().use { input -> input.copyTo(output, 1024 * 1024) }
+                } ?: throw IllegalStateException("Não foi possível gravar o vídeo")
+                val publish = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                contentResolver.update(destination!!, publish, null, null)
+                source.delete()
+                runOnUiThread { finishExport("Vídeo salvo em Filmes/MotionFrame.") }
+            } catch (error: Exception) {
+                destination?.let { contentResolver.delete(it, null, null) }
+                source.delete()
+                runOnUiThread { finishExport("Falha ao salvar o MP4: ${error.message}") }
+            }
+        }
+    }
+
+    private fun finishExport(message: String) {
+        exporting = false
+        transformer = null
+        progress.visibility = View.GONE
+        status.text = message
+        exportButton.isEnabled = photos.isNotEmpty()
+    }
+
+    override fun onDestroy() {
+        stopPreview()
+        mainHandler.removeCallbacks(progressTicker)
+        if (exporting) transformer?.cancel()
+        previewBitmap?.recycle()
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
+
+private class MotionPreviewView(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private var bitmap: Bitmap? = null
+    private var progress = 0f
+    private var movesRight = true
+    private val destination = RectF()
+
+    fun setBitmap(value: Bitmap?) {
+        bitmap = value
+        invalidate()
+    }
+
+    fun setCamera(index: Int, right: Boolean) {
+        movesRight = right
+        invalidate()
+    }
+
+    fun setProgress(value: Float) {
+        progress = value.coerceIn(0f, 1f)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(Color.BLACK)
+        val image = bitmap ?: return
+        val scale = max(width.toFloat() / image.width, height.toFloat() / image.height) * 1.5f
+        val scaledWidth = image.width * scale
+        val scaledHeight = image.height * scale
+        val overflowX = (scaledWidth - width).coerceAtLeast(0f)
+        val eased = MotionMath.smoothStep(progress)
+        val horizontalOffset = if (movesRight) -overflowX * eased else -overflowX * (1f - eased)
+        val verticalOffset = (height - scaledHeight) / 2f
+        destination.set(horizontalOffset, verticalOffset, horizontalOffset + scaledWidth, verticalOffset + scaledHeight)
+        canvas.drawBitmap(image, null, destination, paint)
     }
 }
