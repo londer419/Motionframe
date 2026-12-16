@@ -437,6 +437,8 @@ class MainActivity : ComponentActivity() {
         val output = File(cacheDir, "motionframe-${System.currentTimeMillis()}.mp4")
         activeOutputFile = output
         try {
+            // Reset the animation clock for each still in the concatenated output timeline.
+            var sequenceStartUs = 0L
             val editedItems = photos.mapIndexed { index, photo ->
                 val durationUs = photo.durationSeconds * 1_000_000L
                 val image = MediaItem.Builder()
@@ -445,8 +447,10 @@ class MainActivity : ComponentActivity() {
                     .build()
                 val pan = CinematicPanTransformation(
                     durationUs,
+                    sequenceStartUs,
                     MotionMath.directionFor(index, firstMovesRight)
                 )
+                sequenceStartUs += durationUs
                 EditedMediaItem.Builder(image)
                     .setFrameRate(30)
                     .setEffects(Effects(emptyList(), listOf(pan)))
