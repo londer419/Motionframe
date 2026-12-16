@@ -1,0 +1,34 @@
+package com.motionframe.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MotionMathTest {
+    @Test fun smoothStepHasStableEndpoints() {
+        assertEquals(0f, MotionMath.smoothStep(0f), 0.0001f)
+        assertEquals(1f, MotionMath.smoothStep(1f), 0.0001f)
+    }
+
+    @Test fun smoothStepIsMonotonicAndBounded() {
+        val values = (0..100).map { MotionMath.smoothStep(it / 100f) }
+        assertTrue(values.all { it in 0f..1f })
+        assertTrue(values.zipWithNext().all { (a, b) -> b >= a })
+    }
+
+    @Test fun directionAlternatesAcrossTheSequence() {
+        assertTrue(MotionMath.directionFor(0, true))
+        assertFalse(MotionMath.directionFor(1, true))
+        assertTrue(MotionMath.directionFor(2, true))
+        assertFalse(MotionMath.directionFor(0, false))
+        assertTrue(MotionMath.directionFor(1, false))
+    }
+
+    @Test fun horizontalTranslationNeverChangesVerticalAxis() {
+        assertEquals(0.5f, MotionMath.horizontalTranslation(0f, true), 0.0001f)
+        assertEquals(-0.5f, MotionMath.horizontalTranslation(1f, true), 0.0001f)
+        assertEquals(-0.5f, MotionMath.horizontalTranslation(0f, false), 0.0001f)
+        assertEquals(0.5f, MotionMath.horizontalTranslation(1f, false), 0.0001f)
+    }
+}
